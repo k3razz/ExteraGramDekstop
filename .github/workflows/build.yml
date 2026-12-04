@@ -1,0 +1,106 @@
+name: Build Windows EXE
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Telegram.exe (x64)
+    runs-on: windows-latest
+    timeout-minutes: 360
+    defaults:
+      run:
+        shell: cmd
+
+    env:
+      TBUILD: ${{ github.workspace }}\\TBuild
+      REPO_NAME: ExteraGramDekstop
+      PREPARE_PATH: Telegram/build/prepare/prepare.py
+
+    steps:
+      - name: Prepare build directories
+        run: |
+          mkdir "%TBUILD%\\Libraries"
+          mkdir "%TBUILD%\\ThirdParty"
+
+      - name: Checkout source and submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          path: TBuild\\ExteraGramDekstop
+          fetch-depth: 0
+
+      - name: Configure Visual Studio environment
+        shell: bash
+        run: |
+          SDK="$(grep "SDK version" "$TBUILD/$REPO_NAME/docs/building-win.md" | sed -r 's/.*\\*\\*(.*)\\*\\* SDK version.*/\\1/')"
+          echo "SDK=$SDK" >> "$GITHUB_ENV"
+      - uses: Eden-CI/msvc-dev-cmd@master
+        name: Initialize MSVC
+        with:
+          arch: x64
+          sdk: ${{ env.SDK }}
+          toolset: "14.44"
+
+      - name: Configure NuGet
+        run: |
+          nuget sources Disable -Name "Microsoft Visual Studio Offline Packages"
+          nuget sources Add -Source https://api.nuget.org/v3/index.json
+
+      - name: Cache third-party dependencies
+        uses: actions/cache@v4
+        with:
+          path: TBuild\\ThirdParty
+          key: windows-x64-third-party-${{ hashFiles('TBuild/ExteraGramDekstop/Telegram/build/prepare/prepare.py') }}
+          restore-keys: windows-x64-third-party-
+
+      - name: Cache prepared libraries
+        uses: actions/cache@v4
+        with:
+          path: TBuild\\Libraries\\win64
+          key: windows-x64-libraries-${{ hashFiles('TBuild/ExteraGramDekstop/Telegram/build/prepare/prepare.py') }}
+          restore-keys: windows-x64-libraries-
+
+      - name: Prepare dependencies
+        run: |
+          set CARGO_INCREMENTAL=0
+          "%TBUILD%\\%REPO_NAME%\\Telegram\\build\\prepare\\win.bat" skip-release silent
+
+      - name: Configure Telegram Desktop
+        run: |
+          cd "%TBUILD%\\%REPO_NAME%\\Telegram"
+          call configure.bat x64 ^
+            -D TDESKTOP_API_TEST=ON ^
+            -D CMAKE_CONFIGURATION_TYPES=Debug ^
+            -D CMAKE_COMPILE_WARNING_AS_ERROR=OFF ^
+            -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT= ^
+            -D DESKTOP_APP_DISABLE_AUTOUPDATE=OFF ^
+            -D DESKTOP_APP_DISABLE_CRASH_REPORTS=OFF
+
+      - name: Build EXE
+        run: |
+          cmake --build "%TBUILD%\\%REPO_NAME%\\out" --config Debug --parallel
+
+      - name: Collect executable
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:TBUILD "$env:REPO_NAME\\out\\Debug"
+          if (!(Test-Path (Join-Path $out "Telegram.exe"))) {
+            throw "Telegram.exe was not produced in $out"
+          }
+          New-Item -ItemType Directory -Force -Path artifact | Out-Null
+          Copy-Item (Join-Path $out "Telegram.exe") artifact/
+          if (Test-Path (Join-Path $out "Updater.exe")) {
+            Copy-Item (Join-Path $out "Updater.exe") artifact/
+          }
+
+      - name: Upload EXE artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ExteraGram-Desktop-Windows-x64
+          path: artifact/*
+          if-no-files-found: error
+          retention-days: 7
