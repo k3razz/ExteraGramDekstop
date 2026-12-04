@@ -15,14 +15,14 @@ jobs:
       run:
         shell: cmd
     env:
-      TBUILD: ${{ github.workspace }}\\TBuild
+      TBUILD: ${{ github.workspace }}\TBuild
       REPO_NAME: ExteraGramDekstop
 
     steps:
       - name: Prepare build directories
         run: |
-          mkdir "%TBUILD%\\Libraries"
-          mkdir "%TBUILD%\\ThirdParty"
+          mkdir "%TBUILD%\Libraries"
+          mkdir "%TBUILD%\ThirdParty"
 
       - name: Checkout source and submodules
         uses: actions/checkout@v4
@@ -68,11 +68,11 @@ jobs:
       - name: Prepare dependencies
         run: |
           set CARGO_INCREMENTAL=0
-          "%TBUILD%\\%REPO_NAME%\\Telegram\\build\\prepare\\win.bat" skip-release silent
+          "%TBUILD%\%REPO_NAME%\Telegram\build\prepare\win.bat" skip-release silent
 
       - name: Configure Telegram Desktop
         run: |
-          cd "%TBUILD%\\%REPO_NAME%\\Telegram"
+          cd "%TBUILD%\%REPO_NAME%\Telegram"
           call configure.bat x64 ^
             -D TDESKTOP_API_TEST=ON ^
             -D CMAKE_CONFIGURATION_TYPES=Debug ^
@@ -83,7 +83,7 @@ jobs:
 
       - name: Build EXE
         run: |
-          cmake --build "%TBUILD%\\%REPO_NAME%\\out" --config Debug --parallel
+          cmake --build "%TBUILD%\%REPO_NAME%\out" --config Debug --parallel
 
       - name: Collect executable
         shell: pwsh
