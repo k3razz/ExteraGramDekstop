@@ -17,6 +17,7 @@ jobs:
     env:
       TBUILD: ${{ github.workspace }}\TBuild
       REPO_NAME: ExteraGramDekstop
+      LibrariesPath: ${{ github.workspace }}\\TBuild\\Libraries\\win64
 
     steps:
       - name: Prepare build directories
