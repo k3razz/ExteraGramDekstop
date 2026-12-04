@@ -432,6 +432,26 @@ void BuildSectionButtons(SectionBuilder &builder) {
 		});
 	}
 
+	builder.addButton({
+		.id = u"main/plugins"_q,
+		.title = rpl::single(
+			Lang::GetInstance().id().startsWith(u"ru"_q)
+				? u"Плагины"_q
+				: u"Plugins"_q),
+		.icon = { &st::menuIconManage },
+		.onClick = [=] {
+			const auto russian = Lang::GetInstance().id().startsWith(u"ru"_q);
+			controller->showToast({
+				.text = {
+					russian
+						? u"Плагины временно недоступны"_q
+						: u"Plugins currently unavailable"_q
+				},
+			});
+		},
+		.keywords = { u"plugins"_q, u"extensions"_q, u"плагины"_q },
+	});
+
 	builder.addSectionButton({
 		.title = tr::lng_settings_advanced(),
 		.targetSection = AdvancedId(),
